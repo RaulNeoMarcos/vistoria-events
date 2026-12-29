@@ -1,0 +1,43 @@
+x-app: &app
+  build: .
+  depends_on:
+    rabbit:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment: &env
+    Broker: rabbit
+    BrokerUser: demo
+    BrokerPassword: local-demo
+    Cache: redis
+services:
+  rabbit:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: demo
+      RABBITMQ_DEFAULT_PASS: local-demo
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      retries: 20
+    volumes: ["broker:/var/lib/rabbitmq"]
+    hostname: rabbit
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["cache:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+  api:
+    <<: *app
+    ports: ["127.0.0.1:5080:8080"]
+  worker:
+    <<: *app
+    environment:
+      <<: *env
+      Role: worker
+volumes:
+  broker:
+  cache:
